@@ -8,6 +8,7 @@ import { apiRateLimiter } from './middleware/rateLimit.js'
 import authRoutes from './routes/auth.routes.js'
 import publicRoutes from './routes/public.routes.js'
 import adminRoutes from './routes/admin.routes.js'
+import { sitemapHandler } from './routes/sitemap.js'
 
 export const app = express()
 
@@ -40,6 +41,9 @@ app.use('/uploads', express.static(config.storageLocalDir, { maxAge: '7d', immut
 app.use('/api/auth', authRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/public', publicRoutes)
+
+// Root sitemap: Vercel rewrites /sitemap.xml to the catch-all API function.
+app.get('/sitemap.xml', sitemapHandler)
 
 app.get('/', (_req, res) => {
   res.json({ service: 'portfolio-api', status: 'ok', time: new Date().toISOString() })

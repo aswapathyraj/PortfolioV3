@@ -26,7 +26,7 @@
       },
       "continue": true
     },
-    { "src": "/sitemap.xml", "dest": "/api/public/sitemap.xml" },
+    { "src": "/sitemap.xml", "dest": "/api/[...path].js" },
     { "src": "/api/(.*)", "dest": "/api/[...path].js" },
     { "handle": "filesystem" },
     { "src": "/((?!assets/|fonts/|[^/]+\\.[^/]+$).*)", "dest": "/index.html" }

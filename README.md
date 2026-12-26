@@ -30,7 +30,7 @@ the sitemap are correct.
 - Reduced-motion support through Framer Motion's user preference handling
 - Keyboard-friendly navigation, focus management, semantic labels, and error boundaries
 - Public GitHub activity panel using the unauthenticated GitHub API
-- SEO metadata, Open Graph image, robots file, and generated sitemap
+- SEO metadata, Open Graph image, robots file, and a dynamic `/sitemap.xml` served from the CMS database
 - Route-level code splitting for project detail and not-found pages
 
 ## Quick start
@@ -38,7 +38,7 @@ the sitemap are correct.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # generates sitemap, then builds to dist/
+npm run build      # builds to dist/
 npm run preview    # serve the production build
 npm run lint       # oxlint
 ```
@@ -61,7 +61,7 @@ These fields should be reviewed before publishing:
 | `linkedin`       | Navbar, hero, footer links                                       |
 | `resume`         | Resume buttons. Put the PDF in `public/` and use `/resume.pdf`    |
 | `githubUsername` | Powers the live Developer Activity section                        |
-| `siteUrl`        | Canonical URL, Open Graph tags, and the generated sitemap         |
+| `siteUrl`        | Canonical URL, Open Graph tags, and sitemap URLs                  |
 
 Optional: `location`, `timezone`, `availability`, `seo.twitterHandle`, and the
 `features` flags (custom cursor, theme toggle, GitHub activity, progress bar).
@@ -211,5 +211,6 @@ The app uses client-side routing, so the host must rewrite unknown paths to
 `index.html` or `/projects/<slug>` will 404 on a hard refresh. On Vercel this is
 the default for SPAs; elsewhere add the equivalent rewrite.
 
-Set `siteUrl` in `src/config.js` before building — the sitemap and canonical tags
-use it.
+Set `siteUrl` in `src/config.js` before building — the Open Graph tags and
+canonical URLs use it. The sitemap at `/sitemap.xml` is generated dynamically by
+the API from published projects and the Site URL stored in the CMS settings.

@@ -5,12 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/generate-sitemap.mjs",
     "build": "vite build",
     "vercel-build": "node scripts/vercel-build.mjs",
     "lint": "oxlint src scripts",
-    "preview": "vite preview",
-    "sitemap": "node scripts/generate-sitemap.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

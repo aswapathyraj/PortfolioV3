@@ -10,10 +10,13 @@ import { requireRole, ROLES } from '../../middleware/auth.js'
 
 const router = Router()
 const messagesRouter = Router() // mounted at /messages below
+const adminOnly = requireRole(ROLES.ADMIN, ROLES.OWNER)
 
 // Messaging, contact-form configuration, and notifications are administrative
 // surfaces: editors can change content, not read visitor messages or settings.
-router.use(requireRole(ROLES.ADMIN, ROLES.OWNER))
+// Applied per path (not router-wide) because this router is mounted at "/" and
+// a catch-all guard would block unrelated admin routes handled later.
+messagesRouter.use(adminOnly)
 
 /* ---------------------------------------------------------------- Messages */
 
@@ -175,6 +178,7 @@ const validateContactConfig = (value) => {
 
 router.get(
   '/contact',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const setting = await prisma.setting.findUnique({ where: { key: 'contact' } })
     const value = jparse(setting?.value, null) ?? { provider: 'none', endpoint: '', web3formsAccessKey: '', fromName: '' }
@@ -185,6 +189,7 @@ router.get(
 
 router.put(
   '/contact',
+  adminOnly,
   validate(contactSettingsScheme),
   asyncHandler(async (req, res) => {
     const value = req.body
@@ -203,6 +208,7 @@ router.put(
 
 router.get(
   '/notifications',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const items = await prisma.notification.findMany({ orderBy: { createdAt: 'desc' }, take: 100 })
     const unread = items.filter((n) => !n.read).length
@@ -212,6 +218,7 @@ router.get(
 
 router.post(
   '/notifications/read',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const ids = req.body?.ids ?? []
     if (ids.length === 0) {
@@ -225,6 +232,7 @@ router.post(
 
 router.delete(
   '/notifications',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     await prisma.notification.deleteMany({})
     ok(res, { message: 'Notifications cleared.' })

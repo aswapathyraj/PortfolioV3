@@ -7,9 +7,11 @@ import { j, jparse } from '../../lib/json.js'
 import { requireRole, ROLES } from '../../middleware/auth.js'
 
 const router = Router()
+const adminOnly = requireRole(ROLES.ADMIN, ROLES.OWNER)
 
-// Analytics and third-party integrations are administrative surfaces.
-router.use(requireRole(ROLES.ADMIN, ROLES.OWNER))
+// Analytics and third-party integrations are administrative surfaces. Applied
+// per path because this router is mounted at "/" and must not intercept
+// unrelated admin routes handled later.
 
 /* ----------------------------------------------------------------- Analytics */
 
@@ -49,6 +51,7 @@ function breakdown(events, field) {
 
 router.get(
   '/analytics',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const thirtyDaysAgo = new Date(Date.now() - 30 * day)
     const [events, demoCount, liveCount] = await Promise.all([
@@ -109,6 +112,7 @@ router.get(
 
 router.post(
   '/analytics/seed-demo',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const now = Date.now()
     const rows = []
@@ -160,6 +164,7 @@ router.post(
 
 router.delete(
   '/analytics/demo',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     await prisma.analyticsEvent.deleteMany({ where: { source: 'demo' } })
     ok(res, { message: 'Demo analytics removed.' })
@@ -218,6 +223,7 @@ async function fetchGithubProfile(username) {
 
 router.get(
   '/github',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const username = config.githubUsername
     if (!username) {
@@ -269,6 +275,7 @@ router.get(
 
 router.post(
   '/github/sync',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const username = config.githubUsername
     if (!username) throw new ApiError(422, 'NOT_CONFIGURED', 'Set GITHUB_USERNAME first.')

@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, Navigate } from 'react-router-dom'
 import { cn } from '../../utils/cn.js'
 import { Icon } from '../../components/ui/Icon.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
-import { NAV, TITLES } from '../nav.js'
+import { TITLES, isAdminOnlyPath, navFor } from '../nav.js'
 import { Spinner } from '../components/ui.jsx'
 
 function titleFor(path) {
@@ -32,8 +32,8 @@ function SidebarLink({ item, onNavigate }) {
   )
 }
 
-function CommandPalette({ open, onClose }) {
-  const items = NAV.flatMap((g) => g.items)
+function CommandPalette({ open, onClose, nav }) {
+  const items = nav.flatMap((g) => g.items)
   useEffect(() => {
     if (!open) return
     const onKey = (e) => {
@@ -79,10 +79,10 @@ function CommandPalette({ open, onClose }) {
   )
 }
 
-function Sidebar({ mobile, onNavigate }) {
+function Sidebar({ mobile, onNavigate, nav }) {
   return (
     <nav className={cn('space-y-6', mobile && 'px-4 py-4')}>
-      {NAV.map((section) => (
+      {nav.map((section) => (
         <div key={section.section}>
           <p className="mono-label mb-2 px-2.5">{section.section}</p>
           <div className="space-y-0.5">
@@ -97,7 +97,7 @@ function Sidebar({ mobile, onNavigate }) {
 }
 
 export function AdminLayout() {
-  const { admin, ready, logout } = useAuth()
+  const { admin, ready, logout, isAdmin } = useAuth()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -128,6 +128,12 @@ export function AdminLayout() {
   const name = admin.name ?? admin.email
   const initial = name.charAt(0).toUpperCase()
   const isOwner = admin.role === 'owner'
+  const nav = navFor(Boolean(isAdmin))
+
+  // Editors can manage content only; admin/owner sections redirect to Overview.
+  if (!isAdmin && isAdminOnlyPath(location.pathname)) {
+    return <Navigate to="/admin" replace />
+  }
 
   return (
     <div className="min-h-screen bg-void">
@@ -143,7 +149,7 @@ export function AdminLayout() {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto py-4">
-          <Sidebar />
+          <Sidebar nav={nav} />
         </div>
         <div className="flex items-center gap-2.5 border-t border-line px-4 py-3">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-elevated text-sm font-semibold text-fg">
@@ -183,7 +189,7 @@ export function AdminLayout() {
                 <Icon name="close" className="size-5" />
               </button>
             </div>
-            <Sidebar mobile onNavigate={closeMobile} />
+            <Sidebar nav={nav} mobile onNavigate={closeMobile} />
           </div>
           <div className="flex-1" onClick={closeMobile} />
         </div>
@@ -220,7 +226,7 @@ export function AdminLayout() {
         </main>
       </div>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette nav={nav} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   )
 }

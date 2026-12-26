@@ -4,8 +4,12 @@ import { asyncHandler, ApiError, ok } from '../../lib/errors.js'
 import { config } from '../../config.js'
 import { recordActivity } from '../../lib/audit.js'
 import { j, jparse } from '../../lib/json.js'
+import { requireRole, ROLES } from '../../middleware/auth.js'
 
 const router = Router()
+
+// Analytics and third-party integrations are administrative surfaces.
+router.use(requireRole(ROLES.ADMIN, ROLES.OWNER))
 
 /* ----------------------------------------------------------------- Analytics */
 

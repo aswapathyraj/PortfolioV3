@@ -32,7 +32,7 @@ function Kpi({ label, value, hint, icon, tone = 'accent' }) {
 }
 
 export function OverviewPage() {
-  const { admin } = useAuth()
+  const { admin, isAdmin } = useAuth()
   const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => api.get('/admin/dashboard').then((j) => j),
@@ -157,7 +157,7 @@ export function OverviewPage() {
           <CardHeader
             title="Recent activity"
             description="Latest actions across the console"
-            actions={<Link to="/admin/activity" className="text-xs text-accent hover:underline">Log</Link>}
+            actions={isAdmin ? <Link to="/admin/activity" className="text-xs text-accent hover:underline">Log</Link> : null}
           />
           {isLoading ? (
             <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>

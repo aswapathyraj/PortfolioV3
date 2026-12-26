@@ -19,6 +19,17 @@ export const config = {
   storageProvider: required('STORAGE_PROVIDER', 'local'),
   storageLocalDir: process.env.STORAGE_LOCAL_DIR ?? './uploads',
 
+  // S3-compatible object storage (Supabase Storage, AWS S3, R2, …). Supabase
+  // projects default to the ap-southeast-2 region used by this deployment;
+  // override with S3_REGION when pointing at another bucket.
+  s3Endpoint: process.env.S3_ENDPOINT ?? '',
+  s3Bucket: process.env.S3_BUCKET ?? '',
+  s3Region: process.env.S3_REGION ?? 'ap-southeast-2',
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+  s3PublicBaseUrl: process.env.S3_PUBLIC_BASE_URL ?? '',
+  s3ForcePathStyle: (process.env.S3_FORCE_PATH_STYLE ?? 'true') !== 'false',
+
   githubUsername: process.env.GITHUB_USERNAME ?? '',
   web3formsAccessKey: process.env.WEB3FORMS_ACCESS_KEY ?? '',
 }

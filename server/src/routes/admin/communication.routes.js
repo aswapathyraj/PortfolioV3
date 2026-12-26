@@ -6,9 +6,14 @@ import { messagePatchSchema, contactSettingsScheme } from '../../schemas.js'
 import { j, jparse } from '../../lib/json.js'
 import { createNotification } from '../../lib/audit.js'
 import { recordActivity } from '../../lib/audit.js'
+import { requireRole, ROLES } from '../../middleware/auth.js'
 
 const router = Router()
 const messagesRouter = Router() // mounted at /messages below
+
+// Messaging, contact-form configuration, and notifications are administrative
+// surfaces: editors can change content, not read visitor messages or settings.
+router.use(requireRole(ROLES.ADMIN, ROLES.OWNER))
 
 /* ---------------------------------------------------------------- Messages */
 

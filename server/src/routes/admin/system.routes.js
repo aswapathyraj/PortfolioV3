@@ -1,6 +1,4 @@
 import { Router } from 'express'
-import fs from 'node:fs'
-import path from 'node:path'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../../lib/prisma.js'
 import { asyncHandler, ApiError, ok } from '../../lib/errors.js'
@@ -8,6 +6,7 @@ import { validate } from '../../middleware/validate.js'
 import { requireRole, requireOwner, ROLES } from '../../middleware/auth.js'
 import { userCreateSchema, userUpdateSchema } from '../../schemas.js'
 import { config } from '../../config.js'
+import { storageStatus } from '../../services/storage.js'
 import { adminJson } from '../../services/serialize.js'
 import { recordActivity } from '../../lib/audit.js'
 import { hashRefreshToken } from '../../services/tokens.js'
@@ -228,17 +227,12 @@ checks.api = { status: 'ok', detail: 'API responding' }
   }
   if (!config.githubUsername) checks.cloud.status = 'disconnected'
 
-  try {
-    const dir = path.resolve(config.storageLocalDir)
-    fs.mkdirSync(dir, { recursive: true })
-    fs.accessSync(dir, fs.constants.W_OK)
-    checks.storage = { status: 'ok', detail: 'Local storage writable' }
-  } catch {
-    checks.storage = { status: 'down', detail: 'Storage not writable' }
-  }
+  checks.storage = storageStatus()
 
   return checks
 }
+
+const adminOnly = requireRole(ROLES.ADMIN, ROLES.OWNER)
 
 router.get(
   '/system-status',
@@ -251,6 +245,7 @@ router.get(
 
 router.get(
   '/settings',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     ok(res, { data: await getSettings() })
   }),
@@ -258,6 +253,7 @@ router.get(
 
 router.put(
   '/settings',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const body = req.body ?? {}
     const current = await getSettings()
@@ -276,6 +272,7 @@ router.put(
 
 router.get(
   '/seo',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const settings = await getSettings()
     ok(res, { data: settings.seo })
@@ -284,6 +281,7 @@ router.get(
 
 router.put(
   '/seo',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const current = await getSettings()
     const merged = { ...current.seo, ...(req.body ?? {}) }
@@ -297,6 +295,7 @@ router.put(
 
 router.get(
   '/appearance',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const settings = await getSettings()
     ok(res, { data: settings.appearance })
@@ -305,6 +304,7 @@ router.get(
 
 router.put(
   '/appearance',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const current = await getSettings()
     const merged = { ...current.appearance, ...(req.body ?? {}) }
@@ -318,6 +318,7 @@ router.put(
 
 router.get(
   '/about',
+  adminOnly,
   asyncHandler(async (_req, res) => {
     const settings = await getSettings()
     ok(res, { data: settings.about })
@@ -326,6 +327,7 @@ router.get(
 
 router.put(
   '/about',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const current = await getSettings()
     const merged = { ...current.about, ...(req.body ?? {}) }
@@ -488,6 +490,7 @@ router.post(
 
 router.get(
   '/activity',
+  adminOnly,
   asyncHandler(async (req, res) => {
     const { page = '1', pageSize = '50', entity } = req.query
     const where = entity && entity !== 'all' ? { entity } : {}

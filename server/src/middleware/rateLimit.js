@@ -17,4 +17,26 @@ export const apiRateLimiter = rateLimit({
   limit: 1000,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(new ApiError(429, 'RATE_LIMITED', 'Too many requests. Slow down and try again shortly.')),
+})
+
+/** Contact form: a handful of messages per IP per window is plenty. */
+export const contactRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(new ApiError(429, 'RATE_LIMITED', 'Too many messages sent. Please try again later.')),
+})
+
+/** Analytics intake: generous per-IP cap so a script cannot flood the table. */
+export const eventsRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(new ApiError(429, 'RATE_LIMITED', 'Too many events. Slow down and try again shortly.')),
 })

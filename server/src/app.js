@@ -4,11 +4,17 @@ import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import { config, isProd } from './config.js'
 import { notFound, errorHandler } from './lib/errors.js'
+import { apiRateLimiter } from './middleware/rateLimit.js'
 import authRoutes from './routes/auth.routes.js'
 import publicRoutes from './routes/public.routes.js'
 import adminRoutes from './routes/admin.routes.js'
 
 export const app = express()
+
+// Vercel terminates TLS at its edge and forwards the client IP in
+// X-Forwarded-For. Trust exactly that one hop so req.ip (rate-limit keys,
+// visitor ids, session metadata) is the real client instead of the proxy.
+app.set('trust proxy', 1)
 
 const allowedOrigins = [config.frontendUrl, config.apiUrl]
 
@@ -26,6 +32,7 @@ app.use(
 )
 app.use(express.json({ limit: '2mb' }))
 app.use(cookieParser())
+app.use('/api', apiRateLimiter)
 
 // Uploaded media — served from a non-executable directory, safe filenames only.
 app.use('/uploads', express.static(config.storageLocalDir, { maxAge: '7d', immutable: false }))

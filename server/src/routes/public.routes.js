@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../lib/prisma.js'
 import { asyncHandler, ApiError, ok } from '../lib/errors.js'
 import { validate } from '../middleware/validate.js'
+import { contactRateLimiter, eventsRateLimiter } from '../middleware/rateLimit.js'
 import { publicContactSchema } from '../schemas.js'
 import { getSettings, DEFAULT_SETTINGS } from './admin/system.routes.js'
 import { projectJson } from '../services/serialize.js'
@@ -33,7 +34,10 @@ const projectInclude = {
 const EDGE_CACHE = 'public, max-age=0, s-maxage=60, stale-while-revalidate=600'
 
 router.use((req, res, next) => {
-  if (req.method === 'GET') res.set('Cache-Control', EDGE_CACHE)
+  if (req.method === 'GET') {
+    // Health must reflect the live database, never a cached "ok".
+    res.set('Cache-Control', req.path === '/health' ? 'no-store' : EDGE_CACHE)
+  }
   next()
 })
 
@@ -158,7 +162,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`
-      ok(res, { price: 'ok', service: 'portfolio-api', database: 'ok' })
+      ok(res, { status: 'ok', service: 'portfolio-api', database: 'ok' })
     } catch {
       throw new ApiError(503, 'DATABASE_DOWN', 'Database unreachable.')
     }
@@ -288,6 +292,7 @@ async function deliver(viaPostJson, cfg, payload) {
 
 router.post(
   '/contact',
+  contactRateLimiter,
   validate(publicContactSchema),
   asyncHandler(async (req, res) => {
     const { name, email, subject, message } = req.body
@@ -337,6 +342,7 @@ router.post(
 
 router.post(
   '/events',
+  eventsRateLimiter,
   asyncHandler(async (req, res) => {
     const { type, projectSlug, path } = req.body ?? {}
     if (!['visit', 'project_view'].includes(type)) {

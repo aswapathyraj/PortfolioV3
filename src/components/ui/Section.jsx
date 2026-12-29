@@ -15,14 +15,16 @@ export function Container({ className, children, ...rest }) {
 /**
  * Section shell.
  *
- * Owns the vertical rhythm and the scroll-margin that keeps anchored sections
- * clear of the fixed navbar, so no section has to remember either.
+ * Owns the vertical rhythm. Anchored sections clear the fixed navbar through
+ * the global `scroll-padding-top` (see utils/scroll.js), so no section has to
+ * remember a matching scroll-margin — adding one here would stack with the
+ * global offset and land the heading far below the navbar.
  */
 export function Section({ id, className, containerClassName, children, bleed = false, ...rest }) {
   return (
     <section
       id={id}
-      className={cn('relative scroll-mt-24 py-20 sm:py-28 lg:py-32', className)}
+      className={cn('relative py-20 sm:py-28 lg:py-32', className)}
       {...rest}
     >
       {bleed ? children : <Container className={containerClassName}>{children}</Container>}

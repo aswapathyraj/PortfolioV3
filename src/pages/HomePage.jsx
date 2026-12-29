@@ -17,6 +17,7 @@ import { scrollToSection } from '../utils/scroll.js'
 const About = lazy(() => import('../components/About/About.jsx').then((m) => ({ default: m.About })))
 const Skills = lazy(() => import('../components/Skills/Skills.jsx').then((m) => ({ default: m.Skills })))
 const Projects = lazy(() => import('../components/Projects/Projects.jsx').then((m) => ({ default: m.Projects })))
+const Studio = lazy(() => import('../components/Studio/Studio.jsx').then((m) => ({ default: m.Studio })))
 const Engineering = lazy(() =>
   import('../components/Engineering/Engineering.jsx').then((m) => ({ default: m.Engineering })),
 )
@@ -61,31 +62,61 @@ export function HomePage() {
 
   // Arriving from a case study at /#skills should land on that section.
   useEffect(() => {
-    const instant = !landedRef.current
+    const isFirst = !landedRef.current
+    const instant = isFirst
     landedRef.current = true
     if (!location.hash) return
 
-    const id = location.hash.slice(1)
+    // A refresh starts at the top even when the URL still carries #section
+    // (App handles that scroll); only in-app navigations should land on it.
+    if (isFirst && performance.getEntriesByType('navigation')[0]?.type === 'reload') return
 
+    const id = location.hash.slice(1)
+    const isCard = id.startsWith('project-')
+
+    // Project cards get an explicit landing (see isCard above) because the
+    // global scroll-padding already offsets the fixed navbar; a stacked
+    // scroll-margin would push the card far below the top of the viewport.
+    const land = (forceInstant) => {
+      const element = document.getElementById(id)
+      if (!element) return false
+      if (isCard) {
+        const top = element.getBoundingClientRect().top + window.scrollY - 96
+        window.scrollTo({ top: Math.max(0, top), behavior: forceInstant ? 'instant' : 'auto' })
+        return true
+      }
+      return scrollToSection(id, { updateHash: false, instant: forceInstant })
+    }
+
+    let settleTimer
     // One frame so the target section exists before we measure it. Sections are
     // lazy chunks, so the target may still be missing — poll until it lands
     // instead of giving up on the first frame.
     const frame = requestAnimationFrame(() => {
       let attempts = 0
       const poll = () => {
-        if (scrollToSection(id, { updateHash: false, instant })) return
+        if (land(instant)) {
+          // Land once more after layout settles: the skill-highlight banner and
+          // card entrance animations push the cards down after the first scroll.
+          if (instant) settleTimer = setTimeout(() => land(true), 450)
+          return
+        }
         attempts += 1
-        if (attempts < 20) setTimeout(poll, 100)
+        if (attempts < 20) settleTimer = setTimeout(poll, 100)
       }
       poll()
     })
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(settleTimer)
+    }
   }, [location.hash])
 
   const sections = [
     { key: 'about', node: <About /> },
     { key: 'skills', node: <Skills /> },
     { key: 'projects', node: <Projects /> },
+    { key: 'studio', node: <Studio /> },
     { key: 'engineering', node: <Engineering /> },
     { key: 'architecture', node: <Architecture /> },
     { key: 'database', node: <Database /> },

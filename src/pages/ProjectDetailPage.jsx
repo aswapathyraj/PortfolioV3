@@ -25,7 +25,7 @@ import { viewport } from '../animations/transitions.js'
 /** Consistent case-study section: anchored heading + body. */
 function CaseSection({ id, index, title, description, children, className }) {
   return (
-    <section id={id} className={cn('scroll-mt-28', className)}>
+    <section id={id} className={cn(className)}>
       <Reveal>
         <div className="mb-5 flex items-baseline gap-3">
           <span className="mono-label tnum shrink-0 text-accent">{index}</span>

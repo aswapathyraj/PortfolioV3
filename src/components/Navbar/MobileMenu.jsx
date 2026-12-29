@@ -50,7 +50,7 @@ export function MobileMenu({ activeSection, onNavigate, onClose }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-40 lg:hidden"
+      className="fixed inset-0 z-40 xl:hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Navigation menu"
@@ -70,7 +70,7 @@ export function MobileMenu({ activeSection, onNavigate, onClose }) {
         initial="hidden"
         animate="visible"
         exit="exit"
-        className="absolute inset-x-3 top-[4.5rem] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-line bg-surface shadow-lift sm:inset-x-6"
+        className="absolute inset-x-3 top-[4.5rem] mx-auto max-h-[calc(100dvh-6rem)] max-w-2xl overflow-y-auto rounded-2xl border border-line bg-surface shadow-lift sm:inset-x-6"
       >
         <motion.nav
           variants={staggerContainer(0.035, 0.05)}

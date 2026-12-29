@@ -37,6 +37,20 @@ export function Navbar() {
     setMenuOpen(false)
   }, [location.pathname])
 
+  // If the viewport grows into the desktop layout while the sheet is open,
+  // close it: the sheet becomes display:none at xl, and leaving it mounted
+  // would keep the body scroll-locked and the focus trap engaged with no
+  // visible control to dismiss it.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const desktop = window.matchMedia('(min-width: 1280px)')
+    const onChange = (event) => {
+      if (event.matches) setMenuOpen(false)
+    }
+    desktop.addEventListener('change', onChange)
+    return () => desktop.removeEventListener('change', onChange)
+  }, [])
+
   const goToSection = useCallback(
     (id) => {
       setMenuOpen(false)
@@ -105,7 +119,7 @@ export function Navbar() {
           </a>
 
           {/* Desktop links */}
-          <nav aria-label="Primary" className="hidden lg:block">
+          <nav aria-label="Primary" className="hidden xl:block">
             <ul className="flex items-center gap-1">
               {navLinks.map((link) => {
                 const active = isHome && activeSection === link.id
@@ -140,7 +154,12 @@ export function Navbar() {
             <SocialIconRow className="hidden sm:flex" />
             <ThemeToggle />
             <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-line sm:block" />
-            <ResumeButton size="sm" variant="primary" className="hidden sm:inline-flex" />
+            {/* Wrapper owns the responsive display: Button's base class is
+                inline-flex, and an unprefixed `hidden` on the button itself
+                loses to it in the stylesheet order. */}
+            <span className="hidden sm:inline-flex">
+              <ResumeButton size="sm" variant="primary" />
+            </span>
 
             <IconButton
               label={menuOpen ? 'Close menu' : 'Open menu'}
@@ -148,7 +167,7 @@ export function Navbar() {
               onClick={() => setMenuOpen((open) => !open)}
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"
-              className="lg:hidden"
+              className="xl:hidden"
               variant="secondary"
               size="icon-sm"
             />

@@ -67,7 +67,11 @@ export function useFocusTrap(ref, active, onClose) {
 
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      if (previouslyFocused instanceof HTMLElement) {
+      // Return focus to the trigger, unless activating a link already moved
+      // focus to the destination (e.g. the section scrolled into view).
+      const active = document.activeElement
+      const focusStayedInDialog = active === document.body || container.contains(active)
+      if (previouslyFocused instanceof HTMLElement && focusStayedInDialog) {
         previouslyFocused.focus?.({ preventScroll: true })
       }
     }

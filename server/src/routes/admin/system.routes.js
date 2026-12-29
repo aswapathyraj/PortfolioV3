@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS = {
   },
   integrations: {
     groqApiKey: '',
-    groqModel: 'llama-3.1-8b-instant',
+    groqModel: 'openai/gpt-oss-20b',
   },
 }
 
@@ -302,7 +302,7 @@ router.get(
       data: {
         groqApiKeyMasked: maskSecret(integrations.groqApiKey),
         groqApiKeyConfigured: Boolean(String(integrations.groqApiKey || '').trim() || config.groqApiKey),
-        groqModel: integrations.groqModel || config.groqModel || 'llama-3.1-8b-instant',
+        groqModel: integrations.groqModel || config.groqModel || 'openai/gpt-oss-20b',
         groqModelSource: integrations.groqModel ? 'settings' : (process.env.GROQ_MODEL ? 'env' : 'default'),
       },
     })
@@ -321,7 +321,7 @@ router.put(
       next.groqApiKey = String(body.groqApiKey ?? '').trim()
     }
     if (Object.prototype.hasOwnProperty.call(body, 'groqModel')) {
-      next.groqModel = String(body.groqModel ?? '').trim() || 'llama-3.1-8b-instant'
+      next.groqModel = String(body.groqModel ?? '').trim() || 'openai/gpt-oss-20b'
     }
 
     await setSetting('integrations', next)

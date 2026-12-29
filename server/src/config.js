@@ -35,7 +35,7 @@ export const config = {
 
   // Optional AI helper for drafting project case-study content in the admin.
   groqApiKey: process.env.GROQ_API_KEY ?? '',
-  groqModel: process.env.GROQ_MODEL ?? 'llama-3.1-8b-instant',
+  groqModel: process.env.GROQ_MODEL ?? 'openai/gpt-oss-20b',
 }
 
 export const isProd = config.env === 'production'

@@ -29,7 +29,7 @@ function GithubStats({ d }) {
 
 function GroqKeysCard() {
   const qc = useQueryClient()
-  const [apiKey, setApiKey] = useState('')
+  const [apiKey, setApiKey] = useState('openai/gpt-oss-20b')
   const [model, setModel] = useState('')
   const [msg, setMsg] = useState(null)
 
@@ -82,18 +82,33 @@ function GroqKeysCard() {
                 autoComplete="off"
               />
             </Field>
-            <Field label="Groq model" description="Free-tier default: llama-3.1-8b-instant.">
-              <Input
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder="llama-3.1-8b-instant"
-              />
+            <Field label="Groq model" description="Pick a model available in your Groq account.">
+              <select
+                value={['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3-32b','llama-3.1-8b-instant'].includes(model) ? model : '__custom__'}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v !== '__custom__') setModel(v);
+                  else setModel('');
+                }}
+                className="w-full rounded-lg border border-line bg-sunken/60 px-3 py-2 text-sm text-fg outline-none transition focus:border-accent"
+              >
+                <option value="openai/gpt-oss-20b">openai/gpt-oss-20b (recommended)</option>
+                <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+                <option value="qwen/qwen3-32b">qwen/qwen3-32b</option>
+                <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+                <option value="__custom__">Custom model ID...</option>
+              </select>
+              {!['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3-32b','llama-3.1-8b-instant'].includes(model) ? (
+                <div className="mt-2">
+                  <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Enter exact Groq model ID" />
+                </div>
+              ) : null}
             </Field>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <AdminButton
-              onClick={() => save.mutate({ ...(apiKey.trim() ? { groqApiKey: apiKey.trim() } : {}), groqModel: model.trim() || 'llama-3.1-8b-instant' })}
+              onClick={() => save.mutate({ ...(apiKey.trim() ? { groqApiKey: apiKey.trim() } : {}), groqModel: model.trim() || 'openai/gpt-oss-20b' })}
               loading={save.isPending}
               icon="save"
             >

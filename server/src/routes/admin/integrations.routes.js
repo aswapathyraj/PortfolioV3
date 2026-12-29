@@ -221,6 +221,43 @@ async function fetchGithubProfile(username) {
   }
 }
 
+function normalizeGithubRepo(repo) {
+  return {
+    id: repo.id,
+    name: repo.name,
+    fullName: repo.full_name,
+    description: repo.description ?? '',
+    htmlUrl: repo.html_url,
+    homepage: repo.homepage ?? '',
+    language: repo.language ?? '',
+    topics: Array.isArray(repo.topics) ? repo.topics : [],
+    stars: repo.stargazers_count ?? 0,
+    forks: repo.forks_count ?? 0,
+    archived: Boolean(repo.archived),
+    fork: Boolean(repo.fork),
+    private: Boolean(repo.private),
+    updatedAt: repo.updated_at ?? null,
+    pushedAt: repo.pushed_at ?? null,
+  }
+}
+
+async function fetchGithubRepos(username) {
+  const headers = { Accept: 'application/vnd.github+json' }
+  const response = await fetch(
+    `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated&type=owner`,
+    { headers },
+  )
+
+  if (response.status === 403 || response.status === 429) {
+    throw Object.assign(new Error('GitHub rate limit reached.'), { code: 'RATE_LIMITED' })
+  }
+  if (!response.ok) throw new Error(`GitHub returned ${response.status}.`)
+
+  const repos = await response.json()
+  if (!Array.isArray(repos)) return []
+  return repos.map(normalizeGithubRepo)
+}
+
 router.get(
   '/github',
   adminOnly,
@@ -301,6 +338,48 @@ router.post(
         err.code === 'RATE_LIMITED' ? 429 : 502,
         err.code === 'RATE_LIMITED' ? 'GITHUB_RATE_LIMITED' : 'GITHUB_UNAVAILABLE',
         err.message,
+      )
+    }
+  }),
+)
+
+router.get(
+  '/github/repos',
+  adminOnly,
+  asyncHandler(async (_req, res) => {
+    const username = config.githubUsername
+    if (!username) {
+      throw new ApiError(422, 'NOT_CONFIGURED', 'Set GITHUB_USERNAME in the server environment to import from GitHub.')
+    }
+
+    try {
+      const repos = await fetchGithubRepos(username)
+      const existing = await prisma.project.findMany({
+        select: { id: true, slug: true, github: true, title: true },
+      })
+
+      const byGithub = new Map()
+      for (const project of existing) {
+        const key = String(project.github || '').trim().toLowerCase().replace(/\/$/, '')
+        if (key) byGithub.set(key, project)
+      }
+
+      const data = repos.map((repo) => {
+        const key = String(repo.htmlUrl || '').trim().toLowerCase().replace(/\/$/, '')
+        const imported = byGithub.get(key) ?? null
+        return {
+          ...repo,
+          imported: Boolean(imported),
+          importedProject: imported ? { id: imported.id, slug: imported.slug, title: imported.title } : null,
+        }
+      })
+
+      ok(res, { data, username })
+    } catch (err) {
+      throw new ApiError(
+        err.code === 'RATE_LIMITED' ? 429 : 502,
+        err.code === 'RATE_LIMITED' ? 'GITHUB_RATE_LIMITED' : 'GITHUB_UNAVAILABLE',
+        err.message || 'Could not load GitHub repositories.',
       )
     }
   }),

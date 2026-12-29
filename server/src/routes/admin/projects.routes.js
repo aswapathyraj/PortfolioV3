@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate.js'
 import { versionNoteSchema, projectSchema } from '../../schemas.js'
 import { projectJson } from '../../services/serialize.js'
 import { j, jparse } from '../../lib/json.js'
+import { recordActivity } from '../../lib/audit.js'
 
 const router = Router()
 
@@ -112,6 +113,175 @@ router.get(
     })
   }),
 )
+
+function slugify(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-')
+    .slice(0, 120)
+}
+
+function titleFromRepoName(name) {
+  return String(name ?? '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Imported Project'
+}
+
+function isHttpUrl(value) {
+  if (!value) return false
+  try {
+    const parsed = new URL(String(value))
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+router.post(
+  '/import-github',
+  asyncHandler(async (req, res) => {
+    const repos = Array.isArray(req.body?.repos) ? req.body.repos : []
+    if (repos.length === 0) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Select at least one GitHub repository to import.')
+    }
+    if (repos.length > 50) {
+      throw new ApiError(422, 'VALIDATION_ERROR', 'Import up to 50 repositories at a time.')
+    }
+
+    const existing = await prisma.project.findMany({
+      select: { id: true, slug: true, github: true },
+    })
+    const usedSlugs = new Set(existing.map((p) => p.slug))
+    const usedGithub = new Set(
+      existing.map((p) => String(p.github || '').trim().toLowerCase().replace(/\/$/, '')).filter(Boolean),
+    )
+
+    const skills = await prisma.skill.findMany({ select: { id: true, name: true } })
+    const skillByKey = new Map()
+    for (const skill of skills) {
+      skillByKey.set(skill.id.toLowerCase(), skill.id)
+      skillByKey.set(skill.name.toLowerCase(), skill.id)
+    }
+
+    const created = []
+    const skipped = []
+
+    for (const repo of repos) {
+      const htmlUrl = String(repo?.htmlUrl || repo?.html_url || '').trim()
+      const name = String(repo?.name || '').trim()
+      const fullName = String(repo?.fullName || repo?.full_name || name).trim()
+      const githubKey = htmlUrl.toLowerCase().replace(/\/$/, '')
+
+      if (!name || !isHttpUrl(htmlUrl)) {
+        skipped.push({ name: fullName || name || '(unknown)', reason: 'invalid' })
+        continue
+      }
+      if (usedGithub.has(githubKey)) {
+        skipped.push({ name: fullName, reason: 'already_imported' })
+        continue
+      }
+
+      const baseSlug = slugify(name) || 'github-project'
+      let slug = baseSlug
+      let counter = 1
+      while (usedSlugs.has(slug)) {
+        slug = `${baseSlug}-${++counter}`.slice(0, 120)
+      }
+      usedSlugs.add(slug)
+      usedGithub.add(githubKey)
+
+      const homepage = String(repo?.homepage || '').trim()
+      const description = String(repo?.description || '').trim()
+      const language = String(repo?.language || '').trim()
+      const topics = Array.isArray(repo?.topics) ? repo.topics.map((t) => String(t).trim()).filter(Boolean) : []
+
+      const techKeys = [language, ...topics]
+      const technologies = []
+      const seenTech = new Set()
+      for (const key of techKeys) {
+        const skillId = skillByKey.get(String(key).toLowerCase())
+        if (skillId && !seenTech.has(skillId)) {
+          seenTech.add(skillId)
+          technologies.push(skillId)
+        }
+      }
+
+      const title = titleFromRepoName(name)
+      const summary = description || `Imported from GitHub repository ${fullName}.`
+      const year = repo?.pushedAt || repo?.updatedAt ? String(new Date(repo.pushedAt || repo.updatedAt).getUTCFullYear()) : null
+
+      const project = await prisma.project.create({
+        data: {
+          slug,
+          title,
+          subtitle: language ? `${language} project` : 'GitHub repository',
+          category: 'GitHub import',
+          year: year && year !== 'NaN' ? year : null,
+          status: 'draft',
+          featured: false,
+          summary,
+          description: description || null,
+          github: htmlUrl,
+          liveDemo: isHttpUrl(homepage) ? homepage : null,
+          features: j([]),
+          auth: j([]),
+          challenges: j([]),
+          learnings: j([]),
+          outcome: j([]),
+          caseSections: j([]),
+          seo: j({}),
+          technologies: technologies.length
+            ? { create: technologies.map((skillId, index) => ({ skillId, sortOrder: index })) }
+            : undefined,
+        },
+        include: includeProject,
+      })
+
+      await prisma.projectVersion.create({
+        data: {
+          projectId: project.id,
+          version: 1,
+          note: `Imported from GitHub (${fullName})`,
+          status: project.status,
+          payload: j(projectJson(project)),
+          createdById: req.auth?.adminId ?? null,
+        },
+      })
+
+      created.push(projectJson(project, { includeCaseStudy: false }))
+    }
+
+    try {
+      await recordActivity({
+        req,
+        action: 'projects.imported_github',
+        entity: 'project',
+        meta: { created: created.length, skipped: skipped.length },
+      })
+    } catch {
+      // Import succeeded; audit logging should not fail the request.
+    }
+
+    ok(
+      res,
+      {
+        data: created,
+        skipped,
+        message:
+          created.length > 0
+            ? `Imported ${created.length} project${created.length === 1 ? '' : 's'} from GitHub${skipped.length ? ` (${skipped.length} skipped).` : '.'}`
+            : 'No new projects were imported.',
+      },
+      201,
+    )
+  }),
+)
+
 
 router.get(
   '/:id',

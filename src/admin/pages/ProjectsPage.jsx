@@ -75,6 +75,7 @@ function ImportGithubModal({ open, onClose, onImported }) {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState(() => new Set())
   const [message, setMessage] = useState(null)
+  const [generateDetails, setGenerateDetails] = useState(true)
 
   const reposQuery = useQuery({
     queryKey: ['github-repos'],
@@ -84,7 +85,7 @@ function ImportGithubModal({ open, onClose, onImported }) {
   })
 
   const importMutation = useMutation({
-    mutationFn: (repos) => api.post('/admin/projects/import-github', { repos }),
+    mutationFn: ({ repos, generate }) => api.post('/admin/projects/import-github', { repos, generate }),
     onSuccess: (json) => {
       setMessage({ tone: 'success', text: json?.message || 'Import complete.' })
       setSelected(new Set())
@@ -134,7 +135,7 @@ function ImportGithubModal({ open, onClose, onImported }) {
     const reposToImport = repos.filter((r) => selected.has(r.htmlUrl))
     if (reposToImport.length === 0) return
     setMessage(null)
-    importMutation.mutate(reposToImport)
+    importMutation.mutate({ repos: reposToImport, generate: generateDetails })
   }
 
   if (!open) return null
@@ -241,10 +242,22 @@ function ImportGithubModal({ open, onClose, onImported }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-4">
-          <p className="text-xs text-muted">
-            {repos.length ? `${repos.length} repositories loaded from GitHub.` : ' '}
-          </p>
+        <div className="flex flex-col gap-3 border-t border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <p className="text-xs text-muted">
+              {repos.length ? `${repos.length} repositories loaded from GitHub.` : ' '}
+            </p>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                className="size-4 rounded border-line bg-elevated accent-[var(--p-accent)]"
+                checked={generateDetails}
+                onChange={(e) => setGenerateDetails(e.target.checked)}
+                disabled={importMutation.isPending}
+              />
+              Generate case-study details with AI (Groq) after import
+            </label>
+          </div>
           <div className="flex items-center gap-2">
             <AdminButton variant="secondary" onClick={onClose}>Cancel</AdminButton>
             <AdminButton

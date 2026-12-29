@@ -6,6 +6,7 @@ import { versionNoteSchema, projectSchema } from '../../schemas.js'
 import { projectJson } from '../../services/serialize.js'
 import { j, jparse } from '../../lib/json.js'
 import { recordActivity } from '../../lib/audit.js'
+import { config } from '../../config.js'
 
 const router = Router()
 
@@ -253,7 +254,42 @@ router.post(
         },
       })
 
-      created.push(projectJson(project, { includeCaseStudy: false }))
+      let finalProject = project
+      if (req.body?.generate === true && config.groqApiKey) {
+        try {
+          const readme = await fetchGithubReadme(htmlUrl)
+          const generated = await generateProjectDetailsWithGroq({ project: projectJson(project), readme })
+          const data = {}
+          for (const key of ['subtitle', 'category', 'summary', 'description', 'problem', 'solution', 'features', 'auth', 'challenges', 'learnings', 'outcome']) {
+            const value = generated[key]
+            if (!value || (Array.isArray(value) && value.length === 0)) continue
+            data[key] = key === 'features' || key === 'auth' || key === 'challenges' || key === 'learnings' || key === 'outcome'
+              ? j(value)
+              : value
+          }
+          if (Object.keys(data).length > 0) {
+            finalProject = await prisma.project.update({
+              where: { id: project.id },
+              data,
+              include: includeProject,
+            })
+            await prisma.projectVersion.create({
+              data: {
+                projectId: finalProject.id,
+                version: 2,
+                note: `AI-generated details (Groq)`,
+                status: finalProject.status,
+                payload: j(projectJson(finalProject)),
+                createdById: req.auth?.adminId ?? null,
+              },
+            })
+          }
+        } catch {
+          // Keep the imported draft even if AI generation fails.
+        }
+      }
+
+      created.push(projectJson(finalProject, { includeCaseStudy: false }))
     }
 
     try {
@@ -397,6 +433,177 @@ router.post(
     })
 
     ok(res, { data: projectJson(updated), message: 'Project published.' })
+  }),
+)
+
+async function fetchGithubReadme(repoUrl) {
+  const m = String(repoUrl || '').trim().match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+?)(?:\.git)?\/?$/i)
+  if (!m) return ''
+  const owner = m[1]
+  const repo = m[2]
+  const headers = { Accept: 'text/plain, text/markdown;q=0.9,*/*;q=0.8' }
+  const candidates = [
+    `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/README.md`,
+    `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/readme.md`,
+    `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/README.MD`,
+  ]
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { headers })
+      if (!res.ok) continue
+      const text = await res.text()
+      if (text && text.trim()) return text.slice(0, 12000)
+    } catch {
+      // try next candidate
+    }
+  }
+  return ''
+}
+
+function cleanText(value, max = 2000) {
+  return String(value ?? '').trim().slice(0, max)
+}
+
+function cleanList(items, maxItems = 8, maxLen = 400) {
+  if (!Array.isArray(items)) return []
+  return items.map((v) => cleanText(v, maxLen)).filter(Boolean).slice(0, maxItems)
+}
+
+function cleanPairs(items, maxItems = 8) {
+  if (!Array.isArray(items)) return []
+  return items
+    .map((v) => ({
+      title: cleanText(v?.title ?? v?.name ?? '', 160),
+      detail: cleanText(v?.detail ?? v?.description ?? v?.resolution ?? '', 1200),
+    }))
+    .filter((v) => v.title || v.detail)
+    .slice(0, maxItems)
+}
+
+function normalizeGeneratedProjectDetails(input) {
+  const obj = input && typeof input === 'object' ? input : {}
+  return {
+    summary: cleanText(obj.summary, 500),
+    description: cleanText(obj.description, 4000),
+    problem: cleanText(obj.problem, 3000),
+    solution: cleanText(obj.solution, 3000),
+    features: cleanPairs(obj.features, 8),
+    auth: cleanPairs(obj.auth, 6),
+    challenges: cleanPairs(obj.challenges, 6),
+    learnings: cleanList(obj.learnings, 8, 500),
+    outcome: cleanList(obj.outcome, 8, 500),
+    category: cleanText(obj.category, 80),
+    subtitle: cleanText(obj.subtitle, 200),
+  }
+}
+
+async function generateProjectDetailsWithGroq({ project, readme }) {
+  if (!config.groqApiKey) {
+    throw new ApiError(422, 'AI_NOT_CONFIGURED', 'Set GROQ_API_KEY in the server environment to generate project details.')
+  }
+
+  const prompt = {
+    title: project.title,
+    slug: project.slug,
+    subtitle: project.subtitle,
+    category: project.category,
+    summary: project.summary,
+    description: project.description,
+    github: project.github,
+    liveDemo: project.liveDemo,
+    technologies: (project.technologies || []).map((t) => (typeof t === 'string' ? t : t?.name || t?.skillId)).filter(Boolean),
+    readme: readme || '',
+  }
+
+  const system = [
+    'You write factual, portfolio-ready project case-study content for a developer portfolio.',
+    'Return ONLY valid JSON. No markdown, no explanation.',
+    'Do not invent metrics, users, revenue, clients, testimonials, or production claims.',
+    'Use the repository metadata/README when available; otherwise write careful, plausible engineering descriptions and mark uncertainty by being specific and modest.',
+    'Match this JSON shape exactly:',
+    '{"subtitle":"","category":"","summary":"","description":"","problem":"","solution":"","features":[{"title":"","detail":""}],"auth":[{"title":"","detail":""}],"challenges":[{"title":"","detail":""}],"learnings":[""],"outcome":[""]}',
+    'Keep summary to 1-2 sentences. Features/challenges/learnings/outcome should be concise and concrete.',
+  ].join(' ')
+
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.groqApiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.groqModel || 'llama-3.1-8b-instant',
+      temperature: 0.4,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: `Generate project details for this project:\n${JSON.stringify(prompt)}` },
+      ],
+    }),
+  })
+
+  const json = await response.json().catch(() => null)
+  if (!response.ok) {
+    const msg = json?.error?.message || `Groq request failed (${response.status}).`
+    throw new ApiError(response.status === 429 ? 429 : 502, 'AI_GENERATION_FAILED', msg)
+  }
+
+  const content = json?.choices?.[0]?.message?.content
+  let parsed
+  try {
+    parsed = typeof content === 'string' ? JSON.parse(content) : content
+  } catch {
+    // try to salvage JSON object from text
+    const m = String(content || '').match(/\{[\s\S]*\}/)
+    parsed = m ? JSON.parse(m[0]) : null
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new ApiError(502, 'AI_GENERATION_FAILED', 'AI returned an invalid response. Try again.')
+  }
+  return normalizeGeneratedProjectDetails(parsed)
+}
+
+router.post(
+  '/:id/generate-details',
+  asyncHandler(async (req, res) => {
+    const project = await loadProject(req.params.id)
+    const projectData = projectJson(project)
+    const readme = await fetchGithubReadme(projectData.github)
+    const generated = await generateProjectDetailsWithGroq({ project: projectData, readme })
+
+    // Fill only missing/empty fields by default unless overwrite=true.
+    const overwrite = req.body?.overwrite === true
+    const pick = (key, value) => {
+      if (!value || (Array.isArray(value) && value.length === 0)) return undefined
+      const current = projectData[key]
+      const empty =
+        current == null ||
+        (typeof current === 'string' && !current.trim()) ||
+        (Array.isArray(current) && current.length === 0)
+      if (overwrite || empty) return value
+      return undefined
+    }
+
+    const updates = {}
+    for (const key of ['subtitle', 'category', 'summary', 'description', 'problem', 'solution', 'features', 'auth', 'challenges', 'learnings', 'outcome']) {
+      const value = pick(key, generated[key])
+      if (value !== undefined) updates[key] = value
+    }
+
+    // Keep existing SEO; generate only when absent.
+    const seo = { ...(projectData.seo || {}) }
+    let seoChanged = false
+    if ((overwrite || !seo.seoTitle) && projectData.title) { seo.seoTitle = `${projectData.title} — Case Study`; seoChanged = true }
+    if ((overwrite || !seo.metaDescription) && (updates.summary || projectData.summary || generated.summary)) {
+      seo.metaDescription = cleanText(updates.summary || projectData.summary || generated.summary, 160)
+      seoChanged = true
+    }
+    if (seoChanged) updates.seo = seo
+
+    ok(res, {
+      data: { generated, updates, overwrite, readmeUsed: Boolean(readme) },
+      message: readme ? 'Generated project details from repository metadata and README.' : 'Generated project details from repository metadata.',
+    })
   }),
 )
 

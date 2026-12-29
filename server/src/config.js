@@ -32,6 +32,10 @@ export const config = {
 
   githubUsername: process.env.GITHUB_USERNAME ?? '',
   web3formsAccessKey: process.env.WEB3FORMS_ACCESS_KEY ?? '',
+
+  // Optional AI helper for drafting project case-study content in the admin.
+  groqApiKey: process.env.GROQ_API_KEY ?? '',
+  groqModel: process.env.GROQ_MODEL ?? 'llama-3.1-8b-instant',
 }
 
 export const isProd = config.env === 'production'

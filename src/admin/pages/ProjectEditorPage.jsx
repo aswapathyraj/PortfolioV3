@@ -126,7 +126,7 @@ export function ProjectEditorPage() {
 
   const [form, setForm] = useState(emptyProject())
   const [fieldErrorsState, setFieldErrorsState] = useState({})
-  const [saveMsg, setSaveMsg] = useState(null)
+  const [saveMsg, setSaveMsg] = useState(null) // { tone, text } | string | null
 
   const { data: existing, isLoading: loadingExisting } = useQuery({
     queryKey: ['project', id],
@@ -174,6 +174,31 @@ export function ProjectEditorPage() {
     },
   })
 
+  const generateMutation = useMutation({
+    mutationFn: ({ overwrite }) => api.post(`/admin/projects/${id}/generate-details`, { overwrite }),
+    onSuccess: (json) => {
+      const updates = json?.data?.updates || {}
+      const keys = Object.keys(updates)
+      if (keys.length === 0) {
+        setSaveMsg({ tone: 'warn', text: 'AI generation finished, but no empty fields were replaced. Use "Overwrite" to replace existing content.' })
+        return
+      }
+      setForm((prev) => {
+        const next = { ...prev }
+        for (const [key, value] of Object.entries(updates)) {
+          if (key === 'seo') next.seo = { ...(prev.seo || {}), ...(value || {}) }
+          else next[key] = value
+        }
+        return next
+      })
+      setSaveMsg({ tone: 'success', text: json?.message || 'Project details generated. Review and save when ready.' })
+    },
+    onError: (err) => {
+      setSaveMsg({ tone: 'danger', text: err?.message || 'Could not generate project details.' })
+      setFieldErrorsState({})
+    },
+  })
+
   const publish = async () => {
     await api.post(`/admin/projects/${id}/publish`, {})
     qc.invalidateQueries({ queryKey: ['projects'] })
@@ -210,7 +235,11 @@ export function ProjectEditorPage() {
         }
       />
 
-      {saveMsg ? <Alert tone="success" className="mb-4">{saveMsg}</Alert> : null}
+      {saveMsg ? (
+        <Alert tone={typeof saveMsg === 'string' ? 'success' : (saveMsg.tone || 'success')} className="mb-4">
+          {typeof saveMsg === 'string' ? saveMsg : saveMsg.text}
+        </Alert>
+      ) : null}
 
       <form onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(form) }} className="grid gap-6 xl:grid-cols-3">
         {/* Left: main fields */}
@@ -274,6 +303,41 @@ export function ProjectEditorPage() {
 
           <Section number="3" title="Case study" description="The detailed write-up. These shape the project page.">
             <div className="space-y-4">
+              <div className="flex flex-col gap-3 rounded-lg border border-line bg-sunken/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium text-fg">AI draft (Groq)</p>
+                  <p className="text-[0.78rem] text-muted">
+                    Generate case-study details from the repo/README. Review before saving.
+                    {!isEdit ? ' Save the project first.' : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <AdminButton
+                    type="button"
+                    variant="secondary"
+                    icon="sparkles"
+                    loading={generateMutation.isPending}
+                    disabled={!isEdit}
+                    onClick={() => generateMutation.mutate({ overwrite: false })}
+                  >
+                    Fill empty fields
+                  </AdminButton>
+                  <AdminButton
+                    type="button"
+                    variant="outline"
+                    icon="sparkles"
+                    loading={generateMutation.isPending}
+                    disabled={!isEdit}
+                    onClick={() => {
+                      if (window.confirm('Replace existing case-study fields with AI-generated content?')) {
+                        generateMutation.mutate({ overwrite: true })
+                      }
+                    }}
+                  >
+                    Overwrite
+                  </AdminButton>
+                </div>
+              </div>
               <Field label="Description" error={fieldErrorsState.description}>
                 <Textarea value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} />
               </Field>

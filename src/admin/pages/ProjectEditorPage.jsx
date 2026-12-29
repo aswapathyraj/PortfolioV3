@@ -84,10 +84,10 @@ function ListEditor({ label, items, onChange, placeholder, emptyLabel }) {
   )
 }
 
-function PairListEditor({ label, items, onChange, _keyLabel, keyPlaceholder, valPlaceholder, emptyLabel }) {
+function PairListEditor({ label, items, onChange, nameKey = 'title', keyPlaceholder, valPlaceholder, emptyLabel }) {
   const update = (idx, field, value) => onChange(items.map((v, i) => (i === idx ? { ...v, [field]: value } : v)))
   const remove = (idx) => onChange(items.filter((_, i) => i !== idx))
-  const add = () => onChange([...items, { title: '', detail: '' }])
+  const add = () => onChange([...items, { [nameKey]: '', detail: '' }])
 
   return (
     <div className="space-y-2">
@@ -103,7 +103,7 @@ function PairListEditor({ label, items, onChange, _keyLabel, keyPlaceholder, val
         items.map((item, i) => (
           <div key={i} className="space-y-2 rounded-lg border border-line bg-sunken/40 p-2.5">
             <div className="flex items-center gap-2">
-              <Input value={item?.title ?? ''} placeholder={keyPlaceholder ?? 'Title'} onChange={(e) => update(i, 'title', e.target.value)} className="flex-1" />
+              <Input value={item?.[nameKey] ?? item?.title ?? item?.label ?? ''} placeholder={keyPlaceholder ?? 'Title'} onChange={(e) => update(i, nameKey, e.target.value)} className="flex-1" />
               <button type="button" onClick={() => remove(i)} aria-label="Remove" className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-danger">
                 <Icon name="trash" className="size-4" />
               </button>
@@ -362,8 +362,7 @@ export function ProjectEditorPage() {
                 label="Authentication & permissions"
                 items={form.auth ?? []}
                 onChange={(items) => set('auth', items)}
-                keyLabel="Auth"
-                valLabel="Detail"
+                nameKey="label"
                 keyPlaceholder="Mechanism"
                 valPlaceholder="How it works"
               />

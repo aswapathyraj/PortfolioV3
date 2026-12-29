@@ -7,6 +7,7 @@ import { projectJson } from '../../services/serialize.js'
 import { j, jparse } from '../../lib/json.js'
 import { recordActivity } from '../../lib/audit.js'
 import { config } from '../../config.js'
+import { getSettings } from './system.routes.js'
 
 const router = Router()
 
@@ -255,7 +256,7 @@ router.post(
       })
 
       let finalProject = project
-      if (req.body?.generate === true && config.groqApiKey) {
+      if (req.body?.generate === true) {
         try {
           const readme = await fetchGithubReadme(htmlUrl)
           const generated = await generateProjectDetailsWithGroq({ project: projectJson(project), readme })
@@ -497,9 +498,23 @@ function normalizeGeneratedProjectDetails(input) {
   }
 }
 
+async function resolveGroqConfig() {
+  let stored = {}
+  try {
+    const settings = await getSettings()
+    stored = settings?.integrations ?? {}
+  } catch {
+    // fall back to env config
+  }
+  const apiKey = String(stored.groqApiKey || config.groqApiKey || '').trim()
+  const model = String(stored.groqModel || config.groqModel || 'llama-3.1-8b-instant').trim() || 'llama-3.1-8b-instant'
+  return { apiKey, model }
+}
+
 async function generateProjectDetailsWithGroq({ project, readme }) {
-  if (!config.groqApiKey) {
-    throw new ApiError(422, 'AI_NOT_CONFIGURED', 'Set GROQ_API_KEY in the server environment to generate project details.')
+  const { apiKey, model } = await resolveGroqConfig()
+  if (!apiKey) {
+    throw new ApiError(422, 'AI_NOT_CONFIGURED', 'Add a Groq API key in Admin > Integrations (or set GROQ_API_KEY on the server).')
   }
 
   const prompt = {
@@ -529,10 +544,10 @@ async function generateProjectDetailsWithGroq({ project, readme }) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.groqApiKey}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: config.groqModel || 'llama-3.1-8b-instant',
+      model,
       temperature: 0.4,
       response_format: { type: 'json_object' },
       messages: [

@@ -63,6 +63,10 @@ export const DEFAULT_SETTINGS = {
     lifecycleStages: [],
     profileImage: '',
   },
+  integrations: {
+    groqApiKey: '',
+    groqModel: 'llama-3.1-8b-instant',
+  },
 }
 
 export async function getSettings() {
@@ -75,6 +79,7 @@ export async function getSettings() {
     appearance: { ...DEFAULT_SETTINGS.appearance, ...(stored.appearance ?? {}) },
     features: { ...DEFAULT_SETTINGS.features, ...(stored.features ?? {}) },
     about: { ...DEFAULT_SETTINGS.about, ...(stored.about ?? {}) },
+    integrations: { ...DEFAULT_SETTINGS.integrations, ...(stored.integrations ?? {}) },
   }
 }
 
@@ -243,11 +248,23 @@ router.get(
 
 /* ------------------------------------------------------------- Settings API */
 
+function maskSettingsForClient(settings) {
+  const integrations = settings.integrations ?? DEFAULT_SETTINGS.integrations
+  return {
+    ...settings,
+    integrations: {
+      ...integrations,
+      groqApiKey: maskSecret(integrations.groqApiKey),
+      groqApiKeyConfigured: Boolean(String(integrations.groqApiKey || '').trim() || config.groqApiKey),
+    },
+  }
+}
+
 router.get(
   '/settings',
   adminOnly,
   asyncHandler(async (_req, res) => {
-    ok(res, { data: await getSettings() })
+    ok(res, { data: maskSettingsForClient(await getSettings()) })
   }),
 )
 
@@ -264,7 +281,59 @@ router.put(
       }
     }
     await recordActivity({ req, action: 'settings.updated', entity: 'settings' })
-    ok(res, { data: await getSettings() })
+    ok(res, { data: maskSettingsForClient(await getSettings()) })
+  }),
+)
+
+function maskSecret(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  if (raw.length <= 8) return '••••••••'
+  return `${raw.slice(0, 4)}••••${raw.slice(-4)}`
+}
+
+router.get(
+  '/integrations/keys',
+  adminOnly,
+  asyncHandler(async (_req, res) => {
+    const settings = await getSettings()
+    const integrations = settings.integrations ?? DEFAULT_SETTINGS.integrations
+    ok(res, {
+      data: {
+        groqApiKeyMasked: maskSecret(integrations.groqApiKey),
+        groqApiKeyConfigured: Boolean(String(integrations.groqApiKey || '').trim() || config.groqApiKey),
+        groqModel: integrations.groqModel || config.groqModel || 'llama-3.1-8b-instant',
+        groqModelSource: integrations.groqModel ? 'settings' : (process.env.GROQ_MODEL ? 'env' : 'default'),
+      },
+    })
+  }),
+)
+
+router.put(
+  '/integrations/keys',
+  adminOnly,
+  asyncHandler(async (req, res) => {
+    const current = await getSettings()
+    const body = req.body ?? {}
+    const next = { ...(current.integrations ?? DEFAULT_SETTINGS.integrations) }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'groqApiKey')) {
+      next.groqApiKey = String(body.groqApiKey ?? '').trim()
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'groqModel')) {
+      next.groqModel = String(body.groqModel ?? '').trim() || 'llama-3.1-8b-instant'
+    }
+
+    await setSetting('integrations', next)
+    await recordActivity({ req, action: 'settings.integrations_updated', entity: 'settings' })
+    ok(res, {
+      data: {
+        groqApiKeyMasked: maskSecret(next.groqApiKey),
+        groqApiKeyConfigured: Boolean(String(next.groqApiKey || '').trim() || config.groqApiKey),
+        groqModel: next.groqModel,
+      },
+      message: 'Integration keys saved.',
+    })
   }),
 )
 

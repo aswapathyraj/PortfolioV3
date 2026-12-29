@@ -8,13 +8,23 @@ import { Input, Select } from '../components/fields.jsx'
 import { Icon } from '../../components/ui/Icon.jsx'
 import { cn } from '../../utils/cn.js'
 
-function ProjectRow({ project, onTogglePublish }) {
+function ProjectRow({ project, onTogglePublish, onDelete }) {
   const [busy, setBusy] = useState(null)
 
   const run = async (action) => {
     setBusy(action)
     try {
       await onTogglePublish(project.id, action)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+    setBusy('delete')
+    try {
+      await onDelete(project.id)
     } finally {
       setBusy(null)
     }
@@ -66,6 +76,14 @@ function ProjectRow({ project, onTogglePublish }) {
         <Link to={`/admin/projects/${project.id}`} title="Edit" className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-fg">
           <Icon name="edit" className="size-4" />
         </Link>
+        <button
+          onClick={remove}
+          disabled={busy !== null}
+          title="Delete"
+          className="rounded-md p-1.5 text-muted hover:bg-elevated hover:text-danger disabled:opacity-40"
+        >
+          <Icon name="trash" className="size-4" />
+        </button>
       </div>
     </div>
   )
@@ -300,6 +318,15 @@ export function ProjectsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
   })
 
+  const deleteProject = useMutation({
+    mutationFn: (id) => api.delete(`/admin/projects/${id}`),
+    onSuccess: (_json, id) => {
+      qc.invalidateQueries({ queryKey: ['projects'] })
+      setNotice({ tone: 'success', text: 'Project deleted.' })
+    },
+    onError: (err) => setNotice({ tone: 'danger', text: err?.message || 'Could not delete project.' }),
+  })
+
   const projects = data?.data ?? []
 
   return (
@@ -345,7 +372,12 @@ export function ProjectsPage() {
       ) : projects.length ? (
         <div className="space-y-2">
           {projects.map((p) => (
-            <ProjectRow key={p.id} project={p} onTogglePublish={(id, action) => togglePublish.mutateAsync({ id, action })} />
+            <ProjectRow
+              key={p.id}
+              project={p}
+              onTogglePublish={(id, action) => togglePublish.mutateAsync({ id, action })}
+              onDelete={(id) => deleteProject.mutateAsync(id)}
+            />
           ))}
         </div>
       ) : (

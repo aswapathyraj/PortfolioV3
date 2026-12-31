@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { getProjects, getFeaturedProjects } from '../../lib/publicData.js'
+import { Link } from 'react-router-dom'
+import { getProjects } from '../../lib/publicData.js'
 import { usePublicData } from '../../lib/usePublicData.js'
 import { Section, SectionHeader } from '../ui/Section.jsx'
 import { Button } from '../ui/Button.jsx'
@@ -8,7 +9,6 @@ import { EmptyState } from '../ui/EmptyState.jsx'
 import {
   FeaturedProjectCard,
   ProjectCard,
-  ProjectPlaceholderCard,
 } from './ProjectCard.jsx'
 import { useSkillFocus } from '../../hooks/useSkillFocus.jsx'
 import { staggerContainer } from '../../animations/variants.js'
@@ -18,36 +18,35 @@ import { viewport } from '../../animations/transitions.js'
  * Projects section.
  *
  * Featured projects get the full alternating case-study treatment; everything
- * else uses the compact card. Placeholder entries render as explicit empty slots
- * rather than being hidden, so the data file's shape is visible.
+ * else uses the compact card. Home shows a limited selection with a link to the full index.
  */
+const HOME_PROJECT_LIMIT = 5
+
 export function Projects() {
   const { focusedSkill, clearFocus } = useSkillFocus()
   usePublicData()
-  const projects = getProjects()
-  const featuredProjects = getFeaturedProjects()
-
-  const secondary = projects.filter((project) => !project.featured)
+  const projects = getProjects().filter((project) => project.status !== 'placeholder')
+  const shown = projects.slice(0, HOME_PROJECT_LIMIT)
+  const featuredProjects = shown.filter((project) => project.featured)
+  const secondary = shown.filter((project) => !project.featured)
+  const hasMore = projects.length > shown.length
   const matchCount = focusedSkill
-    ? projects.filter(
-        (project) =>
-          project.status !== 'placeholder' && project.technologies.includes(focusedSkill.id),
-      ).length
+    ? projects.filter((project) => project.technologies.includes(focusedSkill.id)).length
     : 0
 
-  const hasProjects = projects.some((project) => project.status !== 'placeholder')
+  const hasProjects = projects.length > 0
 
   return (
     <Section id="projects">
       <SectionHeader
         index="03"
         eyebrow="Selected Work"
-        title="Two platforms, chosen for what they force you to solve."
-        description="Each one is documented as a case study: the problem, the schema, the architecture, the parts that were genuinely hard, and what I would keep doing next time."
+        title="Projects built to solve real problems."
+        description="Each one is documented as a case study: the problem, the architecture, the decisions, and what I learned building it."
         actions={
           <span className="mono-label flex items-center gap-2">
             <Icon name="layers" className="size-3.5" />
-            {projects.filter((p) => p.status !== 'placeholder').length} documented
+            {projects.length} documented
           </span>
         }
       />
@@ -93,7 +92,7 @@ export function Projects() {
             ))}
           </div>
 
-          {/* Secondary + placeholders */}
+          {/* Secondary */}
           {secondary.length ? (
             <motion.div
               variants={staggerContainer(0.08)}
@@ -102,14 +101,18 @@ export function Projects() {
               viewport={viewport}
               className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-3"
             >
-              {secondary.map((project) =>
-                project.status === 'placeholder' ? (
-                  <ProjectPlaceholderCard key={project.slug} project={project} />
-                ) : (
-                  <ProjectCard key={project.slug} project={project} />
-                ),
-              )}
+              {secondary.map((project) => (
+                <ProjectCard key={project.slug} project={project} />
+              ))}
             </motion.div>
+          ) : null}
+
+          {hasMore ? (
+            <div className="mt-10 flex justify-center">
+              <Button as={Link} to="/projects" variant="secondary" iconRight="arrowRight">
+                View all projects
+              </Button>
+            </div>
           ) : null}
         </>
       )}

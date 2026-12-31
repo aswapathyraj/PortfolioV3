@@ -273,7 +273,6 @@ router.post(
           }
           if (generated.architecture) data.architecture = j(generated.architecture)
           if (generated.database) data.database = j(generated.database)
-          if (readmeImages.length && !project.image) data.image = readmeImages[0].url
           if (generated.seo && (generated.seo.seoTitle || generated.seo.metaDescription)) {
             data.seo = j({ ...(projectJson(project).seo || {}), ...generated.seo })
           }
@@ -861,7 +860,6 @@ router.post(
         await prisma.screenshot.createMany({
           data: readmeImages.map((img, index) => ({ projectId: project.id, url: img.url, alt: img.alt || projectData.title, caption: img.caption || null, isFeatured: index === 0, sortOrder: index })),
         })
-        if ((overwrite || !projectData.image)) updates.image = readmeImages[0].url
       }
     }
     const seo = { ...(projectData.seo || {}) }

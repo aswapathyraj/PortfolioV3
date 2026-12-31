@@ -380,25 +380,28 @@ export function ProjectDetailPage() {
               {project.screenshots?.length ? (
                 <CaseSection id="screenshots" index={nextIndex()} title="Screenshots">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {project.screenshots.map((shot) => (
-                      <figure
-                        key={shot.src}
-                        className="overflow-hidden rounded-panel border border-line bg-sunken"
-                      >
-                        <img
-                          src={shot.src}
-                          alt={shot.alt}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full object-cover"
-                        />
-                        {shot.caption ? (
-                          <figcaption className="border-t border-line px-3.5 py-2.5 text-[0.75rem] text-subtle">
-                            {shot.caption}
-                          </figcaption>
-                        ) : null}
-                      </figure>
-                    ))}
+                    {project.screenshots.map((shot) => {
+                      const src = shot.url || shot.src
+                      return (
+                        <figure
+                          key={shot.id || src}
+                          className="overflow-hidden rounded-panel border border-line bg-sunken"
+                        >
+                          <img
+                            src={src}
+                            alt={shot.alt || `${project.title} screenshot`}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full object-cover"
+                          />
+                          {shot.caption ? (
+                            <figcaption className="border-t border-line px-3.5 py-2.5 text-[0.75rem] text-subtle">
+                              {shot.caption}
+                            </figcaption>
+                          ) : null}
+                        </figure>
+                      )
+                    })}
                   </div>
                 </CaseSection>
               ) : null}

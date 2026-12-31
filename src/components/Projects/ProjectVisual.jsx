@@ -120,6 +120,13 @@ export function ProjectVisual({ project, className, aspect = 'aspect-[16/11]' })
         </div>
       )}
 
+      {project.liveDemo ? (
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-accent-line bg-surface/90 px-2.5 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-accent backdrop-blur">
+          <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+          Live
+        </span>
+      ) : null}
+
       {imageFailed && import.meta.env.DEV ? (
         <span className="absolute inset-x-0 bottom-0 bg-warn/15 px-3 py-1.5 text-center font-mono text-[0.625rem] text-warn">
           dev · image failed to load: {project.image}

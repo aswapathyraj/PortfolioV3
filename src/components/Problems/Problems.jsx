@@ -31,7 +31,7 @@ export function Problems() {
         initial="hidden"
         whileInView="visible"
         viewport={viewport}
-        className="grid grid-cols-1 gap-3 lg:grid-cols-2"
+        className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2"
       >
         {problems.map((problem) => {
           const open = openId === problem.id
@@ -41,7 +41,7 @@ export function Problems() {
             <motion.li key={problem.id} variants={staggerItem} className="min-w-0">
               <div
                 className={cn(
-                  'h-full overflow-hidden rounded-panel border transition-all duration-300',
+                  'overflow-hidden rounded-panel border transition-all duration-300',
                   open ? 'border-line-strong bg-surface shadow-panel' : 'border-line bg-surface',
                 )}
               >

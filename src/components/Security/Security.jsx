@@ -33,7 +33,7 @@ function ControlCard({ control, expanded, onToggle }) {
     <motion.li variants={staggerItem} className="min-w-0">
       <div
         className={cn(
-          'h-full overflow-hidden rounded-panel border transition-all duration-300',
+          'overflow-hidden rounded-panel border transition-all duration-300',
           expanded ? 'border-line-strong bg-surface shadow-panel' : 'border-line bg-surface',
         )}
       >
@@ -182,7 +182,7 @@ export function Security() {
         initial="hidden"
         whileInView="visible"
         viewport={viewport}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
       >
         {securityControls.map((control) => (
           <ControlCard

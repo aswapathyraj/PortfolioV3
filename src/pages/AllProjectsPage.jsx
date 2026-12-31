@@ -4,22 +4,16 @@ import { getProjects } from '../lib/publicData.js'
 import { usePublicData } from '../lib/usePublicData.js'
 import { Seo } from '../components/ui/Seo.jsx'
 import { Container } from '../components/ui/Section.jsx'
-import { FeaturedProjectCard, ProjectCard } from '../components/Projects/ProjectCard.jsx'
+import { ProjectCard } from '../components/Projects/ProjectCard.jsx'
 import { Icon } from '../components/ui/Icon.jsx'
 import { staggerContainer } from '../animations/variants.js'
 
 /**
  * All projects — a dedicated index for everything built so far.
- *
- * The home page shows the two flagship case studies; this page lists them all,
- * including the frontend work that is not a full-stack build. Everything
- * renders from the same data layer as the rest of the site.
  */
 export function AllProjectsPage() {
   usePublicData()
   const all = getProjects().filter((project) => project.status !== 'placeholder')
-  const featured = all.filter((project) => project.featured)
-  const rest = all.filter((project) => !project.featured)
 
   return (
     <>
@@ -58,28 +52,16 @@ export function AllProjectsPage() {
           </div>
         </div>
 
-        {/* Featured projects */}
-        {featured.length ? (
-          <div className="flex flex-col gap-6 lg:gap-8">
-            {featured.map((project, index) => (
-              <FeaturedProjectCard key={project.slug} project={project} index={index} />
-            ))}
-          </div>
-        ) : null}
-
-        {/* Everything else */}
-        {rest.length ? (
-          <motion.div
-            variants={staggerContainer(0.08)}
-            initial="hidden"
-            animate="visible"
-            className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-8 lg:grid-cols-3"
-          >
-            {rest.map((project) => (
-              <ProjectCard key={project.slug} project={project} />
-            ))}
-          </motion.div>
-        ) : null}
+        <motion.div
+          variants={staggerContainer(0.08)}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {all.map((project) => (
+            <ProjectCard key={project.slug} project={project} />
+          ))}
+        </motion.div>
 
         <p className="mt-14 border-t border-line pt-6 text-[0.8125rem] text-subtle">
           The next case study is in the oven. Until it ships, this page lists everything that

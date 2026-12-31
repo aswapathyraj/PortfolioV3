@@ -261,6 +261,7 @@ router.post(
           const study = await fetchGithubRepoStudy(htmlUrl)
           const knownSkills = await prisma.skill.findMany({ select: { id: true, name: true } })
           const generated = await generateProjectDetailsWithGroq({ project: projectJson(project), study, knownSkills })
+          const readmeImages = extractReadmeImages(study?.readme || '', htmlUrl)
           const data = {}
           for (const key of ['subtitle', 'category', 'year', 'accent', 'summary', 'description', 'problem', 'solution']) {
             const value = generated[key]
@@ -272,11 +273,40 @@ router.post(
           }
           if (generated.architecture) data.architecture = j(generated.architecture)
           if (generated.database) data.database = j(generated.database)
+          if (readmeImages.length && !project.image) data.image = readmeImages[0].url
           if (generated.seo && (generated.seo.seoTitle || generated.seo.metaDescription)) {
             data.seo = j({ ...(projectJson(project).seo || {}), ...generated.seo })
           }
           const techIds = Array.isArray(generated.technologies) ? generated.technologies : []
           if (Object.keys(data).length > 0 || techIds.length > 0) {
+            finalProject = await prisma.project.update({
+              where: { id: project.id },
+              data: {
+                ...data,
+                ...(techIds.length
+                  ? { technologies: { deleteMany: {}, create: techIds.map((skillId, index) => ({ skillId, sortOrder: index })) } }
+                  : {}),
+              },
+              include: includeProject,
+            })
+          }
+          if (readmeImages.length) {
+            const existingShots = await prisma.screenshot.count({ where: { projectId: project.id } })
+            if (existingShots === 0) {
+              await prisma.screenshot.createMany({
+                data: readmeImages.map((img, index) => ({
+                  projectId: project.id,
+                  url: img.url,
+                  alt: img.alt || project.title,
+                  caption: img.caption || null,
+                  isFeatured: index === 0,
+                  sortOrder: index,
+                })),
+              })
+              finalProject = await prisma.project.findUnique({ where: { id: project.id }, include: includeProject })
+            }
+          }
+          if (Object.keys(data).length > 0 || techIds.length > 0 || readmeImages.length) {
             finalProject = await prisma.project.update({
               where: { id: project.id },
               data: {
@@ -605,6 +635,40 @@ function cleanDatabase(value) {
   return { note, tables }
 }
 
+function extractReadmeImages(readme, repoUrl) {
+  const m = String(repoUrl || '').trim().match(/^https?:\/\/github\.com\/([^/]+)\/([^/#?]+?)(?:\.git)?\/?$/i)
+  const owner = m?.[1] || ''
+  const repo = m?.[2] || ''
+  const rawBase = owner && repo ? `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/` : ''
+  const out = []
+  const seen = new Set()
+  const push = (url, alt = '') => {
+    let u = String(url || '').trim().replace(/^<|>$/g, '')
+    if (!u) return
+    if (u.startsWith('//')) u = 'https:' + u
+    if (!/^https?:\/\//i.test(u)) {
+      if (!rawBase || u.startsWith('#') || u.startsWith('mailto:')) return
+      u = rawBase + u.replace(/^\.\//, '').replace(/^\//, '')
+    }
+    try { u = new URL(u).toString() } catch { return }
+    if (!/^https?:\/\//i.test(u)) return
+    const lower = u.toLowerCase()
+    if (/(shields\.io|img\.shields|badge|github\.com\/.*\/actions\/workflows|codecov|coveralls|sonarcloud)/.test(lower)) return
+    if (!/\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/.test(lower)) return
+    const key = lower
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ url: u, alt: cleanText(alt, 140), caption: '' })
+  }
+  const md = String(readme || '')
+  for (const match of md.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) push(match[2], match[1])
+  for (const match of md.matchAll(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi)) {
+    const alt = (match[0].match(/alt=["']([^"']*)["']/i) || [,''])[1]
+    push(match[1], alt)
+  }
+  return out.slice(0, 8)
+}
+
 function normalizeTechIds(input, knownSkills) {
   const list = Array.isArray(input) ? input : []
   const byId = new Map()
@@ -789,6 +853,17 @@ router.post(
     }
 
     // Keep existing SEO; generate only when absent.
+    // Import README screenshots when missing (saved immediately).
+    const readmeImages = extractReadmeImages(study?.readme || '', projectData.github)
+    if (readmeImages.length) {
+      const existingShots = await prisma.screenshot.count({ where: { projectId: project.id } })
+      if (existingShots === 0) {
+        await prisma.screenshot.createMany({
+          data: readmeImages.map((img, index) => ({ projectId: project.id, url: img.url, alt: img.alt || projectData.title, caption: img.caption || null, isFeatured: index === 0, sortOrder: index })),
+        })
+        if ((overwrite || !projectData.image)) updates.image = readmeImages[0].url
+      }
+    }
     const seo = { ...(projectData.seo || {}) }
     let seoChanged = false
     const genSeo = generated.seo || {}

@@ -22,8 +22,8 @@ export function Problems() {
       <SectionHeader
         index="12"
         eyebrow="Problem Solving"
-        title="Problems I Like Solving"
-        description="The recurring ones. Expand any card for the concrete version and where it came up."
+        title="The problems I keep running into (and fixing)."
+        description="Common full-stack issues: messy state, unclear API contracts, auth/permissions, data modeling, and UI flows that break on real users. Expand a card for the concrete version."
       />
 
       <motion.ul

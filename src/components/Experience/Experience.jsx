@@ -33,8 +33,8 @@ export function Experience() {
       <SectionHeader
         index="11"
         eyebrow="Experience"
-        title="What I have actually built."
-        description={experienceNote}
+        title="Hands-on work, not just coursework."
+        description="Projects and roles where I built real features: interfaces, APIs, database-backed workflows, and fixes that came from actual usage."
       />
 
       {experience.length === 0 ? (

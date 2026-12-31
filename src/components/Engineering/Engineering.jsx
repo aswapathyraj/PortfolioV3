@@ -34,8 +34,8 @@ export function Engineering() {
       <SectionHeader
         index="05"
         eyebrow="Engineering"
-        title="How I Build"
-        description="The path from an idea to something deployed. Select a step to see what happens there, what it is built with, why it matters, and where it showed up in real work."
+        title="How I take a feature from idea to deploy."
+        description="My usual process for web apps: define the data, build the API, connect the UI, test the edge cases, and ship. Pick a step to see how it applies in real projects."
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:gap-6">

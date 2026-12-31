@@ -69,8 +69,8 @@ export function Skills() {
       <SectionHeader
         index="02"
         eyebrow="Tech Stack"
-        title="The stack, and what I actually did with it."
-        description="Select a technology to see how it is used and which projects it appears in. Every cross-reference is derived from the project data — nothing is listed here that is not used somewhere real."
+        title="Tools I use to ship full-stack products."
+        description="React on the frontend, Node.js/Express for APIs, SQL databases for data, and supporting tools for auth, uploads, and UI. Select a technology to see where it shows up in real projects." 
       />
 
       {/* Category tabs */}

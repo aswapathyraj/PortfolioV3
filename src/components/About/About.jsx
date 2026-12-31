@@ -14,8 +14,8 @@ export function About() {
       <SectionHeader
         index="01"
         eyebrow="About"
-        title="I work from the data outward."
-        description="Schema first, then the API, then the interface. When I get that order wrong I feel it later — usually as a component holding state the server should have owned."
+        title="I build the whole feature, not just the screen."
+        description="Most of my work is full-stack web apps: React interfaces, Node/Express APIs, SQL data models, and the auth/validation behind them. I like projects where the UI, backend, and database all have to agree."
       />
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">

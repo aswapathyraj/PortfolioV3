@@ -12,7 +12,7 @@ export const siteConfig = {
   name: 'Aswapathy Raj',
   initials: 'AR',
   title: 'Full-Stack Developer',
-  headline: 'I build modern, scalable web applications from interface to database and deployment.',
+  headline: 'I build full-stack web apps with React, Node.js, Express, and SQL/SQLite — from UI and APIs to auth, data models, and deployment.',
 
   /** Shown in the hero badge. Set `available: false` to switch the copy. */
   availability: {

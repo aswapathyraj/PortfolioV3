@@ -66,8 +66,8 @@ export function Contact() {
       <SectionHeader
         index="13"
         eyebrow="Contact"
-        title="Let's Build Something."
-        description="I'm open to interesting projects, collaborations, internships, freelance work, and software development roles."
+        title="Need a developer who can handle the full stack?"
+        description="I?m open to software roles, internships, freelance work, and product collaborations ? especially projects involving React frontends, Node/Express APIs, and database-backed features."
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">

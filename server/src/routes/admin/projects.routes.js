@@ -564,14 +564,19 @@ function cleanPairs(items, maxItems = 8, titleKey = 'title') {
 function cleanArchitecture(value) {
   const obj = value && typeof value === 'object' && !Array.isArray(value) ? value : null
   if (!obj) return null
+  const allowedKinds = new Set(['client', 'edge', 'api', 'service', 'data', 'infra'])
   const rows = Array.isArray(obj.rows)
     ? obj.rows.map((row) => {
         const nodes = Array.isArray(row) ? row : [row]
-        return nodes.map((n) => ({
-          label: cleanText(n?.label ?? n?.name ?? '', 80),
-          detail: cleanText(n?.detail ?? n?.description ?? '', 300),
-          ...(cleanText(n?.note ?? '', 200) ? { note: cleanText(n?.note ?? '', 200) } : {}),
-        })).filter((n) => n.label || n.detail)
+        return nodes.map((n, idx) => {
+          const label = cleanText(n?.label ?? n?.name ?? '', 80)
+          if (!label) return null
+          const kind = allowedKinds.has(cleanText(n?.kind ?? '', 30).toLowerCase()) ? cleanText(n?.kind ?? '', 30).toLowerCase() : 'service'
+          const id = cleanText(n?.id ?? '', 60) || slugify(label) || `node-${idx + 1}`
+          const sub = cleanText(n?.sub ?? n?.detail ?? n?.description ?? '', 300)
+          const icon = cleanText(n?.icon ?? '', 40) || 'server'
+          return { id, label, sub, kind, icon }
+        }).filter(Boolean)
       }).filter((row) => row.length > 0).slice(0, 10)
     : []
   const note = cleanText(obj.note ?? '', 500)
@@ -589,6 +594,7 @@ function cleanDatabase(value) {
           name: cleanText(c?.name ?? '', 80),
           type: cleanText(c?.type ?? '', 80),
           ...(cleanText(c?.key ?? '', 40) ? { key: cleanText(c?.key ?? '', 40) } : {}),
+          ...(cleanText(c?.ref ?? '', 120) ? { ref: cleanText(c?.ref ?? '', 120) } : {}),
           ...(cleanText(c?.note ?? '', 200) ? { note: cleanText(c?.note ?? '', 200) } : {}),
         })).filter((c) => c.name).slice(0, 20) : [],
         ...(Array.isArray(t?.relations) && t.relations.length ? { relations: cleanList(t.relations, 8, 200) } : {}),
@@ -703,9 +709,9 @@ async function generateProjectDetailsWithGroq({ project, study, knownSkills = []
     'Use repository metadata, README, file tree, and package/config signals. If something is unclear, be specific and modest rather than guessing.',
     'Only use technology IDs from allowedTechnologyIds; pick IDs actually evidenced by the repo.',
     'If there is no real database/schema evidence, set database to null. If auth is not evidenced, return an empty auth array.',
-    'Architecture should be a simple honest high-level diagram based on evidenced components.',
+    'Architecture should be a simple honest high-level diagram based on evidenced components. Each architecture node must include id, label, sub, kind (client|edge|api|service|data|infra), and icon (a simple icon name like react, server, database, network, users, qrCode, rocket, key, workflow).',
     'Match this JSON shape exactly:',
-    '{"subtitle":"","category":"","year":"","accent":"accent2","summary":"","description":"","problem":"","solution":"","features":[{"title":"","detail":""}],"auth":[{"label":"","detail":""}],"challenges":[{"title":"","detail":""}],"learnings":[""],"outcome":[""],"architecture":{"note":"","rows":[[{"label":"","detail":"","note":""}]]},"database":{"note":"","tables":[{"name":"","columns":[{"name":"","type":"","key":"","note":""}],"relations":[""]}]},"technologies":["skill-id"],"seo":{"seoTitle":"","metaDescription":""}}',
+    '{"subtitle":"","category":"","year":"","accent":"accent2","summary":"","description":"","problem":"","solution":"","features":[{"title":"","detail":""}],"auth":[{"label":"","detail":""}],"challenges":[{"title":"","detail":""}],"learnings":[""],"outcome":[""],"architecture":{"note":"","rows":[[{"id":"","label":"","sub":"","kind":"service","icon":"server"}]]},"database":{"note":"","tables":[{"name":"","columns":[{"name":"","type":"","key":"","note":""}],"relations":[""]}]},"technologies":["skill-id"],"seo":{"seoTitle":"","metaDescription":""}}',
     'Keep summary to 1-2 sentences. Make details concrete. Use empty arrays or null when not evidenced.',
   ].join(' ')
 

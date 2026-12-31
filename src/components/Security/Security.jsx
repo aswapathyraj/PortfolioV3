@@ -30,7 +30,7 @@ function ControlCard({ control, expanded, onToggle }) {
   const panelId = `security-panel-${control.id}`
 
   return (
-    <motion.li variants={staggerItem} className="min-w-0">
+    <motion.li variants={staggerItem} className="mb-3 min-w-0 break-inside-avoid">
       <div
         className={cn(
           'overflow-hidden rounded-panel border transition-all duration-300',
@@ -182,7 +182,7 @@ export function Security() {
         initial="hidden"
         whileInView="visible"
         viewport={viewport}
-        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="columns-1 gap-3 sm:columns-2 lg:columns-3"
       >
         {securityControls.map((control) => (
           <ControlCard

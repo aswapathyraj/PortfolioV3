@@ -31,14 +31,14 @@ export function Problems() {
         initial="hidden"
         whileInView="visible"
         viewport={viewport}
-        className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2"
+        className="columns-1 gap-3 lg:columns-2"
       >
         {problems.map((problem) => {
           const open = openId === problem.id
           const panelId = `problem-panel-${problem.id}`
 
           return (
-            <motion.li key={problem.id} variants={staggerItem} className="min-w-0">
+            <motion.li key={problem.id} variants={staggerItem} className="mb-3 min-w-0 break-inside-avoid">
               <div
                 className={cn(
                   'overflow-hidden rounded-panel border transition-all duration-300',

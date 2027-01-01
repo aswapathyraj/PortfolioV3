@@ -93,7 +93,7 @@ export function Navbar() {
       >
         <div
           className={cn(
-            'mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-5 transition-all duration-300 ease-out-quint sm:px-8',
+            'mx-auto flex max-w-[1120px] items-center justify-between gap-4 px-5 transition-all duration-300 ease-out-quint sm:px-8',
             scrolled ? 'py-3.5' : 'py-5 sm:py-6',
           )}
         >
@@ -101,7 +101,7 @@ export function Navbar() {
           <div
             aria-hidden="true"
             className={cn(
-              'absolute inset-x-3 top-2 -z-10 rounded-2xl border transition-all duration-300 ease-out-quint sm:inset-x-6',
+              'absolute left-1/2 top-2 -z-10 w-[calc(100%-1.5rem)] max-w-[1160px] -translate-x-1/2 rounded-2xl border transition-all duration-300 ease-out-quint sm:w-[calc(100%-3rem)]',
               scrolled
                 ? 'border-line bg-surface/80 shadow-panel backdrop-blur-xl'
                 : 'border-transparent bg-transparent',

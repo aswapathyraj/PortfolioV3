@@ -94,7 +94,7 @@ export function Navbar() {
         <div
           className={cn(
             'mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-5 transition-all duration-300 ease-out-quint sm:px-8',
-            scrolled ? 'py-2.5' : 'py-4 sm:py-5',
+            scrolled ? 'py-3.5' : 'py-5 sm:py-6',
           )}
         >
           {/* The blurred plate sits behind the row so it can inset independently. */}
